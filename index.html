@@ -1,0 +1,2069 @@
+<!DOCTYPE html>
+<!--
+  YoniChat_Web — تطبيق ويب تفاعلي للدردشة الفورية (Discord × WhatsApp × Telegram)
+  مبني بالكامل باستخدام HTML5 + CSS3 + Vanilla JavaScript، ويعتمد على localStorage
+  لحفظ الحسابات والرسائل والإعدادات محلياً دون الحاجة إلى أي خادم أو قاعدة بيانات خارجية.
+  هذا الملف نسخة مدمجة (Single-File App) من مشروع YoniChat_Web الأصلي.
+-->
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090e13" />
+  <meta name="description" content="YoniChat_Web — تطبيق دردشة تفاعلي يجمع بساطة واتساب وتنظيم ديسكورد وسرعة تيليجرام، يعمل بالكامل من المتصفح." />
+  <title>YoniChat_Web | Discord × WhatsApp × Telegram</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%AC%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================
+       ROOT VARIABLES (dark theme / default)
+    ========================================================= */
+    :root {
+      --bg-outer: #090e13;
+      --bg-sidebar: #16181d;
+      --bg-sidebar-dark: #101215;
+      --bg-bar: rgba(24, 34, 43, 0.92);
+      --bg-chat: #0b141b;
+      --bg-field: #24323d;
+      --bubble-in: #1d2b36;
+      --bubble-out: #005c4b;
+      --accent-discord: #5865f2;
+      --accent-whatsapp: #00a884;
+      --accent-telegram: #2aabee;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --line: rgba(148, 163, 184, 0.16);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+      font-family: "Cairo", "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg-outer);
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    /* =========================================================
+       APP VIEW SWITCHING (auth screen <-> chat screen)
+    ========================================================= */
+    .app-view.is-hidden {
+      display: none !important;
+    }
+
+    #authView {
+      min-height: 100vh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+      background: radial-gradient(circle at top right, #1e293b, #0b1116 70%);
+    }
+
+    /* =========================================================
+       AUTH SCREEN (login / register)
+    ========================================================= */
+    .auth-wrap {
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .auth-card {
+      background: #18191c;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .auth-logo {
+      width: 54px;
+      height: 54px;
+      margin: 0 auto 10px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #5865f2, #00a884);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+    }
+
+    .auth-header h1 {
+      font-size: 1.4rem;
+      font-weight: 800;
+    }
+
+    .auth-header p {
+      font-size: 0.84rem;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #111214;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+
+    .auth-tab {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 8px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .auth-tab.is-active {
+      background: #5865f2;
+      color: #ffffff;
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .auth-form.is-hidden {
+      display: none;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: #111214;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: #00a884;
+    }
+
+    .auth-error {
+      min-height: 18px;
+      font-size: 0.82rem;
+      color: #f87171;
+      font-weight: 700;
+    }
+
+    .auth-submit {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 12px;
+      background: #00a884;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .auth-submit:hover {
+      filter: brightness(1.08);
+    }
+
+    /* =========================================================
+       CHAT SCREEN LAYOUT
+    ========================================================= */
+    .yc-layout {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Sidebar */
+    .yc-sidebar {
+      width: 285px;
+      min-width: 285px;
+      height: 100vh;
+      background: var(--bg-sidebar);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .yc-sidebar-top {
+      height: 64px;
+      padding: 0 14px;
+      background: var(--bg-sidebar-dark);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .yc-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .yc-brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-discord), var(--accent-telegram), var(--accent-whatsapp));
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(42, 171, 238, 0.25);
+    }
+
+    .yc-brand-name {
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+
+    .yc-brand-tag {
+      font-size: 0.7rem;
+      color: var(--accent-telegram);
+      font-weight: 700;
+    }
+
+    .yc-section {
+      padding: 12px 10px 6px;
+    }
+
+    .yc-grow {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .yc-section-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      padding: 0 8px 8px;
+    }
+
+    .yc-room {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      margin-bottom: 5px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: right;
+      transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .yc-room:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      transform: translateX(-2px);
+    }
+
+    .yc-room:active {
+      transform: scale(0.98);
+    }
+
+    .yc-room.is-active {
+      background: linear-gradient(90deg, rgba(88, 101, 242, 0.24), rgba(42, 171, 238, 0.14));
+      border-color: rgba(88, 101, 242, 0.45);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(88, 101, 242, 0.2);
+    }
+
+    .yc-hash {
+      color: var(--accent-telegram);
+      font-weight: 800;
+    }
+
+    .yc-room-count {
+      margin-right: auto;
+      font-size: 0.7rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+    }
+
+    .yc-members {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .yc-member {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      transition: background 0.15s ease;
+    }
+
+    .yc-member:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .yc-member-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .yc-member-status {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .yc-avatar-box {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+    }
+
+    .yc-avatar-box.is-lg {
+      width: 64px;
+      height: 64px;
+    }
+
+    .yc-avatar {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #2b2d31;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      overflow: hidden;
+    }
+
+    .yc-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    .yc-avatar.is-lg {
+      font-size: 1.8rem;
+      border: 3px solid var(--bg-sidebar-dark);
+    }
+
+    .yc-dot {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--bg-sidebar-dark);
+      background: #22c55e;
+    }
+
+    .yc-avatar-box.is-lg .yc-dot {
+      width: 15px;
+      height: 15px;
+    }
+
+    .yc-dot.is-online { background: #22c55e; }
+    .yc-dot.is-busy { background: #ef4444; }
+    .yc-dot.is-idle { background: #f59e0b; }
+
+    .yc-dock {
+      background: var(--bg-sidebar-dark);
+      border-top: 1px solid var(--line);
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .yc-dock-user {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-family: inherit;
+      text-align: right;
+      padding: 5px 7px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .yc-dock-user:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .yc-dock-info {
+      min-width: 0;
+    }
+
+    .yc-dock-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .yc-dock-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .yc-dock-sub.is-hidden {
+      display: none;
+    }
+
+    .yc-dock-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    /* Main Chat */
+    .yc-chat {
+      flex: 1;
+      min-width: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-chat);
+      background-image: radial-gradient(rgba(42, 171, 238, 0.05) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    .yc-header {
+      min-height: 64px;
+      padding: 8px 16px;
+      background: var(--bg-bar);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .yc-header-start {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .yc-header h1 {
+      font-size: 0.98rem;
+      font-weight: 800;
+    }
+
+    .yc-header-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .yc-header-end {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .yc-search {
+      width: 195px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg-field);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, width 0.2s ease;
+    }
+
+    .yc-search:focus {
+      width: 225px;
+      border-color: var(--accent-telegram);
+      box-shadow: 0 0 0 3px rgba(42, 171, 238, 0.16);
+    }
+
+    /* Messages */
+    .yc-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .yc-empty {
+      margin: auto;
+      padding: 13px 22px;
+      border-radius: 14px;
+      background: rgba(29, 43, 54, 0.85);
+      border: 1px solid var(--line);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .yc-msg {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 74%;
+      animation: msgPop 0.16s ease-out;
+    }
+
+    @keyframes msgPop {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .yc-msg.is-own {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .yc-msg.is-other {
+      align-self: flex-start;
+    }
+
+    .yc-msg-av {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--bg-bar);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      flex-shrink: 0;
+    }
+
+    .yc-bubble {
+      padding: 9px 13px;
+      border-radius: 16px;
+      border-top-right-radius: 4px;
+      background: var(--bubble-in);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      min-width: 130px;
+    }
+
+    .yc-msg.is-own .yc-bubble {
+      background: linear-gradient(135deg, #006854, var(--bubble-out));
+      border-top-right-radius: 16px;
+      border-top-left-radius: 4px;
+    }
+
+    .yc-msg-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 3px;
+    }
+
+    .yc-msg-sender {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--accent-telegram);
+    }
+
+    .yc-msg.is-own .yc-msg-sender {
+      color: #7ef9dc;
+    }
+
+    .yc-msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .yc-act-chip {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(0, 0, 0, 0.25);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .yc-act-chip:hover {
+      transform: scale(1.1);
+      background: rgba(42, 171, 238, 0.35);
+    }
+
+    .yc-act-chip:active {
+      transform: scale(0.95);
+    }
+
+    .yc-msg-text {
+      font-size: 0.93rem;
+      line-height: 1.5;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .yc-reactions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .yc-react-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(42, 171, 238, 0.35);
+      background: rgba(42, 171, 238, 0.14);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .yc-react-pill:hover {
+      transform: scale(1.06);
+      background: rgba(42, 171, 238, 0.28);
+    }
+
+    .yc-msg-foot {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 5px;
+      margin-top: 4px;
+      font-size: 0.68rem;
+      color: rgba(241, 245, 249, 0.72);
+    }
+
+    .yc-edited {
+      font-style: italic;
+      opacity: 0.85;
+    }
+
+    .yc-ticks {
+      color: var(--accent-telegram);
+      font-weight: 800;
+    }
+
+    /* Emoji Bar */
+    .yc-emoji-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 16px;
+      background: var(--bg-bar);
+      border-top: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .yc-emoji-bar.is-hidden {
+      display: none;
+    }
+
+    .yc-emoji {
+      border: 1px solid var(--line);
+      background: var(--bg-field);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 1.12rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .yc-emoji:hover {
+      transform: translateY(-2px) scale(1.12);
+      background: rgba(42, 171, 238, 0.22);
+    }
+
+    .yc-emoji:active {
+      transform: scale(0.95);
+    }
+
+    /* Composer */
+    .yc-footer {
+      padding: 10px 16px;
+      background: var(--bg-bar);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line);
+    }
+
+    .yc-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .yc-msg-input {
+      flex: 1;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg-field);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .yc-msg-input:focus {
+      border-color: var(--accent-whatsapp);
+      box-shadow: 0 0 0 3px rgba(0, 168, 132, 0.16);
+    }
+
+    /* Interactive Buttons */
+    .yc-btn-icon {
+      width: 36px;
+      height: 36px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .yc-btn-icon:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+      transform: translateY(-1px);
+    }
+
+    .yc-btn-icon:active {
+      transform: scale(0.93);
+    }
+
+    .yc-btn-icon.is-danger:hover {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .yc-pill-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg-field);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .yc-pill-btn:hover {
+      background: rgba(88, 101, 242, 0.22);
+      border-color: rgba(88, 101, 242, 0.45);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .yc-pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .yc-pill-btn.is-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .yc-send-btn {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent-telegram), var(--accent-whatsapp));
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(0, 168, 132, 0.28);
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .yc-send-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(42, 171, 238, 0.34);
+    }
+
+    .yc-send-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Modal */
+    .yc-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .yc-modal-backdrop.is-hidden {
+      display: none;
+    }
+
+    .yc-modal-box {
+      width: 100%;
+      max-width: 475px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 16px;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--line);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .yc-modal-top {
+      padding: 12px 16px;
+      background: var(--bg-sidebar-dark);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .yc-modal-top h2 {
+      font-size: 0.98rem;
+      font-weight: 800;
+    }
+
+    .yc-modal-form {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .yc-preview-card {
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-sidebar-dark);
+      border: 1px solid var(--line);
+    }
+
+    .yc-preview-banner {
+      height: 64px;
+      background: linear-gradient(135deg, #5865f2, #00a884);
+    }
+
+    .yc-preview-body {
+      padding: 0 14px 12px;
+    }
+
+    .yc-preview-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-top: -32px;
+      margin-bottom: 6px;
+    }
+
+    .yc-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(42, 171, 238, 0.2);
+      color: #7dd3fc;
+    }
+
+    .yc-preview-name {
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .yc-preview-status {
+      font-size: 0.76rem;
+      color: var(--accent-whatsapp);
+      font-weight: 700;
+    }
+
+    .yc-preview-about {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .yc-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .yc-input-group label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .yc-input-group input,
+    .yc-input-group select,
+    .yc-input-group textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--bg-sidebar-dark);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .yc-input-group input:focus,
+    .yc-input-group select:focus,
+    .yc-input-group textarea:focus {
+      border-color: var(--accent-telegram);
+    }
+
+    .yc-check {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .yc-ok {
+      min-height: 18px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #34d399;
+    }
+
+    .yc-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .yc-only-mobile {
+      display: none;
+    }
+
+    @media (max-width: 800px) {
+      .yc-sidebar {
+        position: fixed;
+        top: 0;
+        right: -295px;
+        z-index: 500;
+        transition: right 0.2s ease;
+      }
+
+      .yc-sidebar.is-open {
+        right: 0;
+      }
+
+      .yc-only-mobile {
+        display: inline-flex;
+      }
+
+      .yc-msg {
+        max-width: 88%;
+      }
+
+      .yc-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* =========================================================
+       LIGHT THEME OVERRIDES
+    ========================================================= */
+    body.light-theme {
+      --bg-outer: #e2e8f0;
+      --bg-sidebar: #f8fafc;
+      --bg-sidebar-dark: #eef2f6;
+      --bg-bar: rgba(240, 242, 245, 0.94);
+      --bg-chat: #efeae2;
+      --bg-field: #ffffff;
+      --bubble-in: #ffffff;
+      --bubble-out: #d9fdd3;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --line: rgba(15, 23, 42, 0.14);
+    }
+
+    body.light-theme .yc-msg.is-own .yc-msg-sender {
+      color: #008069;
+    }
+
+    body.light-theme .yc-msg-foot {
+      color: #64748b;
+    }
+
+    body.light-theme .yc-avatar,
+    body.light-theme .yc-msg-av {
+      background: #e2e8f0;
+    }
+
+    body.light-theme .yc-room.is-active {
+      background: rgba(42, 171, 238, 0.16);
+      border-color: rgba(42, 171, 238, 0.35);
+      color: #0f172a;
+    }
+
+    body.light-theme .yc-react-pill {
+      color: #0f172a;
+      background: rgba(42, 171, 238, 0.18);
+    }
+  </style>
+</head>
+<body>
+  <!-- ============================================================
+       AUTH VIEW — تسجيل الدخول / إنشاء حساب
+  ============================================================= -->
+  <div id="authView" class="app-view">
+    <div class="auth-wrap">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-logo">💬</div>
+          <h1>YoniChat_Web</h1>
+          <p>منصة دردشة حديثة تجمع بساطة واتساب وتنظيم ديسكورد</p>
+        </div>
+
+        <div class="auth-tabs">
+          <button type="button" id="tabLogin" class="auth-tab is-active">تسجيل الدخول</button>
+          <button type="button" id="tabRegister" class="auth-tab">حساب جديد</button>
+        </div>
+
+        <form id="loginForm" class="auth-form">
+          <div class="field">
+            <label for="loginEmail">البريد الإلكتروني</label>
+            <input type="email" id="loginEmail" placeholder="name@university.edu" required />
+          </div>
+          <div class="field">
+            <label for="loginPassword">كلمة المرور</label>
+            <input type="password" id="loginPassword" placeholder="••••••••" required />
+          </div>
+          <p id="loginError" class="auth-error"></p>
+          <button type="submit" class="auth-submit">دخول إلى الدردشة</button>
+        </form>
+
+        <form id="registerForm" class="auth-form is-hidden">
+          <div class="field">
+            <label for="regUsername">الاسم الظاهر</label>
+            <input type="text" id="regUsername" placeholder="مثال: أحمد علي" required />
+          </div>
+          <div class="field">
+            <label for="regEmail">البريد الإلكتروني</label>
+            <input type="email" id="regEmail" placeholder="name@university.edu" required />
+          </div>
+          <div class="field">
+            <label for="regPassword">كلمة المرور</label>
+            <input type="password" id="regPassword" minlength="6" placeholder="6 أحرف على الأقل" required />
+          </div>
+          <div class="field">
+            <label for="regAvatar">الصورة الرمزية</label>
+            <select id="regAvatar">
+              <option value="😎">😎 نظارة شمسية</option>
+              <option value="🚀">🚀 صاروخ</option>
+              <option value="🦊">🦊 ثعلب</option>
+              <option value="🎮">🎮 ألعاب</option>
+              <option value="⚡">⚡ برق</option>
+            </select>
+          </div>
+          <p id="registerError" class="auth-error"></p>
+          <button type="submit" class="auth-submit">إنشاء الحساب والدخول</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       CHAT VIEW — الواجهة الرئيسية للدردشة
+  ============================================================= -->
+  <div id="chatView" class="app-view is-hidden">
+    <div class="yc-layout">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="yc-sidebar">
+        <div class="yc-sidebar-top">
+          <div class="yc-brand">
+            <span class="yc-brand-badge">YC</span>
+            <div>
+              <div class="yc-brand-name">YoniChat_Web</div>
+              <div class="yc-brand-tag">D × W × T Pro</div>
+            </div>
+          </div>
+          <button type="button" id="closeSidebarBtn" class="yc-btn-icon yc-only-mobile" aria-label="إغلاق">✕</button>
+        </div>
+
+        <div class="yc-section">
+          <div class="yc-section-title">الغرف النصية</div>
+          <button type="button" class="yc-room is-active" data-room="general">
+            <span class="yc-hash">#</span>
+            <span>الدردشة-العامة</span>
+            <span class="yc-room-count" id="count-general">0</span>
+          </button>
+          <button type="button" class="yc-room" data-room="project">
+            <span class="yc-hash">#</span>
+            <span>مشروع-الجامعة</span>
+            <span class="yc-room-count" id="count-project">0</span>
+          </button>
+          <button type="button" class="yc-room" data-room="chill">
+            <span class="yc-hash">#</span>
+            <span>استراحة</span>
+            <span class="yc-room-count" id="count-chill">0</span>
+          </button>
+        </div>
+
+        <div class="yc-section yc-grow">
+          <div class="yc-section-title">الأعضاء المتصلون (<span id="onlineCount">1</span>)</div>
+          <div id="activeMembersList" class="yc-members"></div>
+        </div>
+
+        <!-- User Dock -->
+        <div class="yc-dock">
+          <button type="button" id="openProfileBtn" class="yc-dock-user">
+            <div class="yc-avatar-box">
+              <div id="currentUserAvatar" class="yc-avatar">😎</div>
+              <span id="dockDot" class="yc-dot is-online"></span>
+            </div>
+            <div class="yc-dock-info">
+              <div id="currentUserName" class="yc-dock-name">مستخدم</div>
+              <div id="currentUserAbout" class="yc-dock-sub">متاح للدردشة</div>
+            </div>
+          </button>
+          <div class="yc-dock-btns">
+            <button type="button" id="settingsBtn" class="yc-btn-icon" title="الملف الشخصي والإعدادات">⚙️</button>
+            <button type="button" id="logoutBtn" class="yc-btn-icon is-danger" title="تسجيل الخروج">🚪</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Chat Area -->
+      <main class="yc-chat">
+        <header class="yc-header">
+          <div class="yc-header-start">
+            <button type="button" id="mobileMenuBtn" class="yc-btn-icon yc-only-mobile" aria-label="القائمة">☰</button>
+            <div>
+              <h1 id="activeRoomTitle"># الدردشة-العامة</h1>
+              <p id="onlineStatus" class="yc-header-sub">متصل الآن • تفاعل فوري مع الرسائل</p>
+            </div>
+          </div>
+
+          <div class="yc-header-end">
+            <input type="search" id="searchInput" class="yc-search" placeholder="ابحث في الرسائل..." />
+            <button type="button" id="themeToggle" class="yc-pill-btn">☀️ نهاري</button>
+            <button type="button" id="clearChatBtn" class="yc-pill-btn is-danger">🗑️ مسح</button>
+          </div>
+        </header>
+
+        <section id="messagesContainer" class="yc-messages" aria-live="polite"></section>
+
+        <div id="emojiBar" class="yc-emoji-bar is-hidden">
+          <button type="button" class="yc-emoji">😀</button>
+          <button type="button" class="yc-emoji">😂</button>
+          <button type="button" class="yc-emoji">🥰</button>
+          <button type="button" class="yc-emoji">🔥</button>
+          <button type="button" class="yc-emoji">👏</button>
+          <button type="button" class="yc-emoji">🎉</button>
+          <button type="button" class="yc-emoji">💯</button>
+          <button type="button" class="yc-emoji">🚀</button>
+          <button type="button" class="yc-emoji">❤️</button>
+        </div>
+
+        <footer class="yc-footer">
+          <form id="messageForm" class="yc-form">
+            <button type="button" id="emojiToggle" class="yc-btn-icon yc-emoji-btn" title="إيموجي">😊</button>
+            <input type="text" id="messageInput" class="yc-msg-input" placeholder="اكتب رسالتك هنا..." autocomplete="off" required />
+            <button type="submit" id="sendBtn" class="yc-send-btn">
+              <span>إرسال</span>
+              <span class="yc-send-icon">➤</span>
+            </button>
+          </form>
+        </footer>
+      </main>
+    </div>
+
+    <!-- Profile & Settings Modal -->
+    <div id="profileModal" class="yc-modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="yc-modal-box">
+        <div class="yc-modal-top">
+          <h2>الملف الشخصي والإعدادات</h2>
+          <button type="button" id="closeModalBtn" class="yc-btn-icon" aria-label="إغلاق">✕</button>
+        </div>
+
+        <form id="profileForm" class="yc-modal-form">
+          <div class="yc-preview-card">
+            <div id="previewBanner" class="yc-preview-banner"></div>
+            <div class="yc-preview-body">
+              <div class="yc-preview-row">
+                <div class="yc-avatar-box is-lg">
+                  <div id="previewAvatar" class="yc-avatar is-lg">😎</div>
+                  <span id="previewDot" class="yc-dot is-online"></span>
+                </div>
+                <span class="yc-badge">عضو مميز</span>
+              </div>
+              <div id="previewName" class="yc-preview-name">مستخدم</div>
+              <div id="previewStatus" class="yc-preview-status">متاح للدردشة</div>
+              <div id="previewAbout" class="yc-preview-about">مرحباً! أستخدم YoniChat_Web</div>
+            </div>
+          </div>
+
+          <div class="yc-grid-2">
+            <div class="yc-input-group">
+              <label for="profileUsername">الاسم الظاهر</label>
+              <input type="text" id="profileUsername" maxlength="25" required />
+            </div>
+            <div class="yc-input-group">
+              <label for="profileStatus">الحالة</label>
+              <select id="profileStatus">
+                <option value="متاح للدردشة">🟢 متاح للدردشة</option>
+                <option value="مشغول">🔴 مشغول</option>
+                <option value="في وضع الخمول">🌙 في وضع الخمول</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="yc-grid-2">
+            <div class="yc-input-group">
+              <label for="profileAvatar">الصورة الرمزية</label>
+              <select id="profileAvatar">
+                <option value="😎">😎 نظارة شمسية</option>
+                <option value="🚀">🚀 صاروخ</option>
+                <option value="🦊">🦊 ثعلب</option>
+                <option value="🎮">🎮 ألعاب</option>
+                <option value="⚡">⚡ برق</option>
+              </select>
+            </div>
+            <div class="yc-input-group">
+              <label for="profileBannerColor">لون الغلاف</label>
+              <select id="profileBannerColor">
+                <option value="linear-gradient(135deg, #5865f2, #00a884)">ديسكورد × واتساب</option>
+                <option value="linear-gradient(135deg, #2aabee, #5865f2)">تيليجرام × ديسكورد</option>
+                <option value="linear-gradient(135deg, #00a884, #2aabee)">واتساب × تيليجرام</option>
+                <option value="linear-gradient(135deg, #ec4899, #8b5cf6)">نيون بنفسجي</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="yc-input-group">
+            <label for="profileAbout">النبذة التعريفية</label>
+            <textarea id="profileAbout" rows="2" maxlength="100"></textarea>
+          </div>
+
+          <label class="yc-check">
+            <span>إظهار النبذة في الشريط السفلي</span>
+            <input type="checkbox" id="showAboutToggle" checked />
+          </label>
+
+          <p id="profileFeedback" class="yc-ok"></p>
+
+          <div class="yc-modal-actions">
+            <button type="button" id="cancelModalBtn" class="yc-pill-btn">إلغاء</button>
+            <button type="submit" class="yc-send-btn"><span>حفظ</span></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ==========================================================
+         STORAGE KEYS (موحّدة بين كل أجزاء التطبيق)
+      ========================================================== */
+      var THEME_KEY = "yonichat_theme";
+      var MESSAGES_KEY = "yonichat_messages";
+      var CURRENT_USER_KEY = "yonichat_current_user";
+      var USERS_KEY = "yonichat_users";
+      var SETTINGS_KEY = "yonichat_settings";
+
+      var roomsMap = {
+        general: "الدردشة-العامة",
+        project: "مشروع-الجامعة",
+        chill: "استراحة"
+      };
+
+      var currentUser = null;
+      var activeRoom = "general";
+
+      /* ==========================================================
+         VIEW SWITCHING
+      ========================================================== */
+      var authView = document.getElementById("authView");
+      var chatView = document.getElementById("chatView");
+
+      function showAuthView() {
+        authView.classList.remove("is-hidden");
+        chatView.classList.add("is-hidden");
+      }
+
+      function showChatView() {
+        chatView.classList.remove("is-hidden");
+        authView.classList.add("is-hidden");
+      }
+
+      /* ==========================================================
+         THEME
+      ========================================================== */
+      var themeToggle = document.getElementById("themeToggle");
+
+      function syncThemeLabel(isLight) {
+        if (themeToggle) themeToggle.textContent = isLight ? "🌙 ليلي" : "☀️ نهاري";
+      }
+
+      function initTheme() {
+        var isLight = localStorage.getItem(THEME_KEY) === "light";
+        document.body.classList.toggle("light-theme", isLight);
+        syncThemeLabel(isLight);
+      }
+
+      themeToggle && themeToggle.addEventListener("click", function () {
+        var isLight = document.body.classList.toggle("light-theme");
+        localStorage.setItem(THEME_KEY, isLight ? "light" : "dark");
+        syncThemeLabel(isLight);
+      });
+
+      /* ==========================================================
+         AUTH (تسجيل الدخول / إنشاء حساب)
+      ========================================================== */
+      var tabLogin = document.getElementById("tabLogin");
+      var tabRegister = document.getElementById("tabRegister");
+      var loginForm = document.getElementById("loginForm");
+      var registerForm = document.getElementById("registerForm");
+      var loginError = document.getElementById("loginError");
+      var registerError = document.getElementById("registerError");
+
+      function getUsersList() {
+        try {
+          return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function saveUsersList(users) {
+        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      }
+
+      tabLogin && tabLogin.addEventListener("click", function () {
+        tabLogin.classList.add("is-active");
+        tabRegister && tabRegister.classList.remove("is-active");
+        loginForm && loginForm.classList.remove("is-hidden");
+        registerForm && registerForm.classList.add("is-hidden");
+        if (loginError) loginError.textContent = "";
+      });
+
+      tabRegister && tabRegister.addEventListener("click", function () {
+        tabRegister.classList.add("is-active");
+        tabLogin && tabLogin.classList.remove("is-active");
+        registerForm && registerForm.classList.remove("is-hidden");
+        loginForm && loginForm.classList.add("is-hidden");
+        if (registerError) registerError.textContent = "";
+      });
+
+      loginForm && loginForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var emailEl = document.getElementById("loginEmail");
+        var passwordEl = document.getElementById("loginPassword");
+        var email = (emailEl ? emailEl.value.trim().toLowerCase() : "");
+        var password = (passwordEl ? passwordEl.value : "");
+
+        var users = getUsersList();
+        var found = users.find(function (u) {
+          return (u.email || "").toLowerCase() === email && u.password === password;
+        });
+
+        if (!found) {
+          if (loginError) loginError.textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+          return;
+        }
+
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(found));
+        loginForm.reset();
+        if (loginError) loginError.textContent = "";
+        enterChat();
+      });
+
+      registerForm && registerForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var usernameEl = document.getElementById("regUsername");
+        var emailEl = document.getElementById("regEmail");
+        var passwordEl = document.getElementById("regPassword");
+        var avatarEl = document.getElementById("regAvatar");
+
+        var username = (usernameEl ? usernameEl.value.trim() : "");
+        var email = (emailEl ? emailEl.value.trim().toLowerCase() : "");
+        var password = (passwordEl ? passwordEl.value : "");
+        var avatar = (avatarEl ? avatarEl.value : "😎");
+
+        if (!username || !email || password.length < 6) {
+          if (registerError) registerError.textContent = "يرجى إكمال البيانات وكلمة مرور 6 أحرف فأكثر.";
+          return;
+        }
+
+        var users = getUsersList();
+        var duplicate = users.some(function (u) {
+          return (u.email || "").toLowerCase() === email;
+        });
+        if (duplicate) {
+          if (registerError) registerError.textContent = "هذا البريد الإلكتروني مسجل بالفعل.";
+          return;
+        }
+
+        var newUser = {
+          id: "user_" + Date.now(),
+          username: username,
+          email: email,
+          password: password,
+          avatar: avatar,
+          status: "متاح للدردشة",
+          about: "مرحباً! أستخدم YoniChat_Web",
+          banner: "linear-gradient(135deg, #5865f2, #00a884)"
+        };
+
+        users.push(newUser);
+        saveUsersList(users);
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(newUser));
+        registerForm.reset();
+        if (registerError) registerError.textContent = "";
+        enterChat();
+      });
+
+      /* ==========================================================
+         CHAT
+      ========================================================== */
+      var messagesContainer = document.getElementById("messagesContainer");
+      var messageForm = document.getElementById("messageForm");
+      var messageInput = document.getElementById("messageInput");
+      var currentUserNameEl = document.getElementById("currentUserName");
+      var currentUserAvatarEl = document.getElementById("currentUserAvatar");
+      var currentUserAboutEl = document.getElementById("currentUserAbout");
+      var dockDotEl = document.getElementById("dockDot");
+      var activeMembersListEl = document.getElementById("activeMembersList");
+      var onlineCountEl = document.getElementById("onlineCount");
+      var logoutBtn = document.getElementById("logoutBtn");
+      var searchInput = document.getElementById("searchInput");
+      var clearChatBtn = document.getElementById("clearChatBtn");
+
+      function statusDotClass(status) {
+        status = status || "";
+        if (status.indexOf("مشغول") !== -1) return "is-busy";
+        if (status.indexOf("الخمول") !== -1) return "is-idle";
+        return "is-online";
+      }
+
+      function getSettings() {
+        try {
+          return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        } catch (err) {
+          return {};
+        }
+      }
+
+      function renderMembers() {
+        if (!activeMembersListEl || !currentUser) return;
+        var saved = getUsersList();
+        var map = {};
+        saved.forEach(function (u) { map[u.id] = u; });
+        map[currentUser.id] = currentUser;
+
+        var list = Object.keys(map).map(function (k) { return map[k]; });
+        if (onlineCountEl) onlineCountEl.textContent = list.length;
+
+        activeMembersListEl.innerHTML = "";
+        list.forEach(function (m) {
+          var row = document.createElement("div");
+          row.className = "yc-member";
+
+          var box = document.createElement("div");
+          box.className = "yc-avatar-box";
+
+          var av = document.createElement("div");
+          av.className = "yc-avatar";
+          av.textContent = m.avatar || "😎";
+
+          var dot = document.createElement("span");
+          dot.className = "yc-dot " + statusDotClass(m.status);
+
+          box.appendChild(av);
+          box.appendChild(dot);
+
+          var meta = document.createElement("div");
+          var name = document.createElement("div");
+          name.className = "yc-member-name";
+          name.textContent = m.id === currentUser.id ? (m.username + " (أنت)") : m.username;
+
+          var st = document.createElement("div");
+          st.className = "yc-member-status";
+          st.textContent = m.status || "متاح للدردشة";
+
+          meta.appendChild(name);
+          meta.appendChild(st);
+
+          row.appendChild(box);
+          row.appendChild(meta);
+          activeMembersListEl.appendChild(row);
+        });
+      }
+
+      function updateRoomCounts() {
+        var all = loadMessages();
+        Object.keys(roomsMap).forEach(function (roomKey) {
+          var badge = document.getElementById("count-" + roomKey);
+          if (badge) {
+            badge.textContent = all.filter(function (m) {
+              return (m.room || "general") === roomKey;
+            }).length;
+          }
+        });
+      }
+
+      function syncUserDock() {
+        if (!currentUser) return;
+        if (currentUserNameEl) currentUserNameEl.textContent = currentUser.username || "مستخدم";
+        if (currentUserAvatarEl) currentUserAvatarEl.textContent = currentUser.avatar || "😎";
+        if (dockDotEl) dockDotEl.className = "yc-dot " + statusDotClass(currentUser.status);
+
+        if (currentUserAboutEl) {
+          var settings = getSettings();
+          var showBio = settings.showAbout !== false;
+          currentUserAboutEl.textContent = currentUser.about || currentUser.status || "متاح للدردشة";
+          currentUserAboutEl.classList.toggle("is-hidden", !showBio);
+        }
+
+        renderMembers();
+      }
+
+      function refreshCurrentUserUI() {
+        var latest = JSON.parse(localStorage.getItem(CURRENT_USER_KEY) || "null");
+        if (!latest) return;
+        currentUser = latest;
+        syncUserDock();
+        renderMessages(searchInput ? searchInput.value : "");
+      }
+
+      function loadMessages() {
+        try {
+          return JSON.parse(localStorage.getItem(MESSAGES_KEY) || "[]");
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function saveMessages(list) {
+        localStorage.setItem(MESSAGES_KEY, JSON.stringify(list));
+        updateRoomCounts();
+      }
+
+      function formatTime(iso) {
+        var d = iso ? new Date(iso) : new Date();
+        if (isNaN(d.getTime())) return "";
+        return d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+      }
+
+      function toggleReaction(msgId, emoji) {
+        var list = loadMessages().map(function (msg) {
+          if (msg.id !== msgId) return msg;
+          var reactions = Object.assign({}, msg.reactions || {});
+          reactions[emoji] = (reactions[emoji] || 0) + 1;
+          var copy = Object.assign({}, msg);
+          copy.reactions = reactions;
+          return copy;
+        });
+        saveMessages(list);
+        renderMessages(searchInput ? searchInput.value : "");
+      }
+
+      function editMessage(msgId) {
+        var list = loadMessages();
+        var target = list.filter(function (m) { return m.id === msgId; })[0];
+        if (!target) return;
+        var nextText = window.prompt("تعديل الرسالة:", target.text || "");
+        if (nextText === null) return;
+        var trimmed = nextText.trim();
+        if (!trimmed) return;
+
+        target.text = trimmed;
+        target.edited = true;
+        saveMessages(list);
+        renderMessages(searchInput ? searchInput.value : "");
+      }
+
+      function deleteMessage(id) {
+        saveMessages(loadMessages().filter(function (m) { return m.id !== id; }));
+        renderMessages(searchInput ? searchInput.value : "");
+      }
+
+      function renderMessages(filterText) {
+        filterText = filterText || "";
+        if (!messagesContainer) return;
+        var q = filterText.trim().toLowerCase();
+        var list = loadMessages()
+          .filter(function (m) { return (m.room || "general") === activeRoom; })
+          .filter(function (m) {
+            return !q ||
+              (m.text && m.text.toLowerCase().indexOf(q) !== -1) ||
+              (m.senderName && m.senderName.toLowerCase().indexOf(q) !== -1);
+          });
+
+        messagesContainer.innerHTML = "";
+        if (list.length === 0) {
+          var empty = document.createElement("div");
+          empty.className = "yc-empty";
+          empty.textContent = q ? "لا توجد نتائج مطابقة." : "لا توجد رسائل بعد. ابدأ الدردشة!";
+          messagesContainer.appendChild(empty);
+          return;
+        }
+
+        list.forEach(function (msg) {
+          var isOwn = !!(currentUser && msg.senderId === currentUser.id);
+          var row = document.createElement("div");
+          row.className = "yc-msg " + (isOwn ? "is-own" : "is-other");
+
+          var av = document.createElement("div");
+          av.className = "yc-msg-av";
+          av.textContent = isOwn ? (currentUser.avatar || "😎") : (msg.senderAvatar || "😎");
+
+          var bubble = document.createElement("div");
+          bubble.className = "yc-bubble";
+
+          var top = document.createElement("div");
+          top.className = "yc-msg-top";
+
+          var sender = document.createElement("span");
+          sender.className = "yc-msg-sender";
+          sender.textContent = isOwn ? currentUser.username : (msg.senderName || "مستخدم");
+          top.appendChild(sender);
+
+          var actions = document.createElement("div");
+          actions.className = "yc-msg-actions";
+
+          ["👍", "❤️", "🔥"].forEach(function (em) {
+            var rBtn = document.createElement("button");
+            rBtn.type = "button";
+            rBtn.className = "yc-act-chip";
+            rBtn.textContent = em;
+            rBtn.title = "تفاعل بـ " + em;
+            rBtn.addEventListener("click", function () { toggleReaction(msg.id, em); });
+            actions.appendChild(rBtn);
+          });
+
+          var copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "yc-act-chip";
+          copyBtn.textContent = "نسخ";
+          copyBtn.addEventListener("click", function () {
+            if (navigator.clipboard) navigator.clipboard.writeText(msg.text || "");
+          });
+          actions.appendChild(copyBtn);
+
+          if (isOwn) {
+            var editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "yc-act-chip";
+            editBtn.textContent = "تعديل";
+            editBtn.addEventListener("click", function () { editMessage(msg.id); });
+            actions.appendChild(editBtn);
+
+            var del = document.createElement("button");
+            del.type = "button";
+            del.className = "yc-act-chip";
+            del.textContent = "حذف";
+            del.addEventListener("click", function () { deleteMessage(msg.id); });
+            actions.appendChild(del);
+          }
+
+          top.appendChild(actions);
+
+          var text = document.createElement("div");
+          text.className = "yc-msg-text";
+          text.textContent = msg.text;
+
+          bubble.appendChild(top);
+          bubble.appendChild(text);
+
+          var reactionsObj = msg.reactions || {};
+          var reactionKeys = Object.keys(reactionsObj).filter(function (k) { return reactionsObj[k] > 0; });
+          if (reactionKeys.length > 0) {
+            var reactRow = document.createElement("div");
+            reactRow.className = "yc-reactions-row";
+            reactionKeys.forEach(function (em) {
+              var pill = document.createElement("button");
+              pill.type = "button";
+              pill.className = "yc-react-pill";
+              pill.textContent = em + " " + reactionsObj[em];
+              pill.addEventListener("click", function () { toggleReaction(msg.id, em); });
+              reactRow.appendChild(pill);
+            });
+            bubble.appendChild(reactRow);
+          }
+
+          var foot = document.createElement("div");
+          foot.className = "yc-msg-foot";
+          if (msg.edited) {
+            var ed = document.createElement("span");
+            ed.className = "yc-edited";
+            ed.textContent = "معدّلة";
+            foot.appendChild(ed);
+          }
+          var time = document.createElement("span");
+          time.textContent = formatTime(msg.timestamp);
+          foot.appendChild(time);
+
+          if (isOwn) {
+            var ticks = document.createElement("span");
+            ticks.className = "yc-ticks";
+            ticks.textContent = "✓✓";
+            foot.appendChild(ticks);
+          }
+
+          bubble.appendChild(foot);
+
+          row.appendChild(av);
+          row.appendChild(bubble);
+          messagesContainer.appendChild(row);
+        });
+
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll(".yc-room"), function (btn) {
+        btn.addEventListener("click", function () {
+          Array.prototype.forEach.call(document.querySelectorAll(".yc-room"), function (b) {
+            b.classList.remove("is-active");
+          });
+          btn.classList.add("is-active");
+          activeRoom = btn.dataset.room || "general";
+          var titleEl = document.getElementById("activeRoomTitle");
+          if (titleEl) titleEl.textContent = "# " + (roomsMap[activeRoom] || "الدردشة-العامة");
+          var sidebarEl = document.getElementById("sidebar");
+          if (sidebarEl) sidebarEl.classList.remove("is-open");
+          renderMessages(searchInput ? searchInput.value : "");
+        });
+      });
+
+      messageForm && messageForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!messageInput || !currentUser) return;
+        var text = messageInput.value.trim();
+        if (!text) return;
+
+        var list = loadMessages();
+        list.push({
+          id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          room: activeRoom,
+          senderId: currentUser.id,
+          senderName: currentUser.username,
+          senderAvatar: currentUser.avatar,
+          text: text,
+          reactions: {},
+          timestamp: new Date().toISOString()
+        });
+        saveMessages(list);
+        messageInput.value = "";
+        renderMessages(searchInput ? searchInput.value : "");
+        messageInput.focus();
+      });
+
+      logoutBtn && logoutBtn.addEventListener("click", function () {
+        localStorage.removeItem(CURRENT_USER_KEY);
+        currentUser = null;
+        if (searchInput) searchInput.value = "";
+        showAuthView();
+      });
+
+      searchInput && searchInput.addEventListener("input", function (e) {
+        renderMessages(e.target.value);
+      });
+
+      clearChatBtn && clearChatBtn.addEventListener("click", function () {
+        if (!window.confirm("هل تريد مسح جميع الرسائل؟")) return;
+        localStorage.removeItem(MESSAGES_KEY);
+        if (searchInput) searchInput.value = "";
+        renderMessages("");
+      });
+
+      /* ==========================================================
+         FEATURES: إيموجي، قائمة الجوال، الملف الشخصي
+      ========================================================== */
+      var emojiToggle = document.getElementById("emojiToggle");
+      var emojiBar = document.getElementById("emojiBar");
+      var chatInput = document.getElementById("messageInput");
+
+      var sidebar = document.getElementById("sidebar");
+      var mobileMenuBtn = document.getElementById("mobileMenuBtn");
+      var closeSidebarBtn = document.getElementById("closeSidebarBtn");
+
+      emojiToggle && emojiToggle.addEventListener("click", function (e) {
+        e.stopPropagation();
+        emojiBar && emojiBar.classList.toggle("is-hidden");
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll(".yc-emoji"), function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (!chatInput) return;
+          var emoji = btn.textContent || "";
+          var start = (typeof chatInput.selectionStart === "number") ? chatInput.selectionStart : chatInput.value.length;
+          var end = (typeof chatInput.selectionEnd === "number") ? chatInput.selectionEnd : chatInput.value.length;
+          chatInput.value = chatInput.value.slice(0, start) + emoji + chatInput.value.slice(end);
+          var pos = start + emoji.length;
+          chatInput.focus();
+          chatInput.setSelectionRange(pos, pos);
+        });
+      });
+
+      document.addEventListener("click", function (e) {
+        if (emojiBar && emojiToggle) {
+          if (!emojiBar.contains(e.target) && !emojiToggle.contains(e.target)) {
+            emojiBar.classList.add("is-hidden");
+          }
+        }
+      });
+
+      mobileMenuBtn && mobileMenuBtn.addEventListener("click", function () {
+        sidebar && sidebar.classList.add("is-open");
+      });
+      closeSidebarBtn && closeSidebarBtn.addEventListener("click", function () {
+        sidebar && sidebar.classList.remove("is-open");
+      });
+
+      /* Profile & Settings Modal */
+      var settingsBtn = document.getElementById("settingsBtn");
+      var openProfileBtn = document.getElementById("openProfileBtn");
+      var profileModal = document.getElementById("profileModal");
+      var closeModalBtn = document.getElementById("closeModalBtn");
+      var cancelModalBtn = document.getElementById("cancelModalBtn");
+      var profileForm = document.getElementById("profileForm");
+
+      var profileUsername = document.getElementById("profileUsername");
+      var profileStatus = document.getElementById("profileStatus");
+      var profileAbout = document.getElementById("profileAbout");
+      var profileAvatar = document.getElementById("profileAvatar");
+      var profileBannerColor = document.getElementById("profileBannerColor");
+      var showAboutToggle = document.getElementById("showAboutToggle");
+      var profileFeedback = document.getElementById("profileFeedback");
+
+      var previewBanner = document.getElementById("previewBanner");
+      var previewAvatar = document.getElementById("previewAvatar");
+      var previewStatusDot = document.getElementById("previewDot");
+      var previewName = document.getElementById("previewName");
+      var previewStatus = document.getElementById("previewStatus");
+      var previewAbout = document.getElementById("previewAbout");
+
+      function updatePreview() {
+        if (!previewName || !previewStatus || !previewAbout || !previewAvatar) return;
+
+        var name = profileUsername ? profileUsername.value.trim() : "";
+        name = name || "مستخدم";
+        var status = (profileStatus ? profileStatus.value : "") || "متاح للدردشة";
+        var about = (profileAbout ? profileAbout.value.trim() : "") || "مرحباً! أستخدم YoniChat_Web";
+        var avatar = (profileAvatar ? profileAvatar.value : "") || "😎";
+        var banner = (profileBannerColor ? profileBannerColor.value : "") || "linear-gradient(135deg, #5865f2, #00a884)";
+
+        previewName.textContent = name;
+        previewStatus.textContent = status;
+        previewAbout.textContent = about;
+        if (previewBanner) previewBanner.style.background = banner;
+
+        if (previewStatusDot) {
+          previewStatusDot.className = "yc-dot";
+          if (status.indexOf("مشغول") !== -1) previewStatusDot.classList.add("is-busy");
+          else if (status.indexOf("الخمول") !== -1) previewStatusDot.classList.add("is-idle");
+          else previewStatusDot.classList.add("is-online");
+        }
+
+        previewAvatar.innerHTML = "";
+        var isImg = avatar.indexOf("/") !== -1 || avatar.slice(-4) === ".jpg" || avatar.slice(-4) === ".png";
+        if (isImg) {
+          var img = document.createElement("img");
+          img.src = avatar;
+          img.alt = "Preview";
+          img.onerror = function () {
+            img.replaceWith(document.createTextNode("😎"));
+          };
+          previewAvatar.appendChild(img);
+        } else {
+          previewAvatar.textContent = avatar;
+        }
+      }
+
+      function openProfileModal() {
+        var user = JSON.parse(localStorage.getItem(CURRENT_USER_KEY) || "null");
+        if (!user || !profileModal) return;
+
+        var settings = getSettings();
+
+        if (profileUsername) profileUsername.value = user.username || "";
+        if (profileStatus) profileStatus.value = user.status || "متاح للدردشة";
+        if (profileAbout) profileAbout.value = user.about || "";
+        if (profileAvatar) profileAvatar.value = user.avatar || "😎";
+        if (profileBannerColor) {
+          profileBannerColor.value = user.banner || "linear-gradient(135deg, #5865f2, #00a884)";
+        }
+        if (showAboutToggle) showAboutToggle.checked = settings.showAbout !== false;
+        if (profileFeedback) profileFeedback.textContent = "";
+
+        updatePreview();
+        profileModal.classList.remove("is-hidden");
+      }
+
+      function closeProfileModal() {
+        profileModal && profileModal.classList.add("is-hidden");
+      }
+
+      settingsBtn && settingsBtn.addEventListener("click", openProfileModal);
+      openProfileBtn && openProfileBtn.addEventListener("click", openProfileModal);
+      closeModalBtn && closeModalBtn.addEventListener("click", closeProfileModal);
+      cancelModalBtn && cancelModalBtn.addEventListener("click", closeProfileModal);
+
+      profileModal && profileModal.addEventListener("click", function (e) {
+        if (e.target === profileModal) closeProfileModal();
+      });
+
+      [profileUsername, profileStatus, profileAbout, profileAvatar, profileBannerColor].forEach(function (el) {
+        if (!el) return;
+        el.addEventListener("input", updatePreview);
+        el.addEventListener("change", updatePreview);
+      });
+
+      profileForm && profileForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var user = JSON.parse(localStorage.getItem(CURRENT_USER_KEY) || "null");
+        if (!user) return;
+
+        var updated = Object.assign({}, user, {
+          username: (profileUsername ? profileUsername.value.trim() : "") || user.username,
+          status: (profileStatus ? profileStatus.value : "") || "متاح للدردشة",
+          about: profileAbout ? profileAbout.value.trim() : "",
+          avatar: (profileAvatar ? profileAvatar.value : "") || user.avatar,
+          banner: (profileBannerColor ? profileBannerColor.value : "") || "linear-gradient(135deg, #5865f2, #00a884)"
+        });
+
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(updated));
+
+        var users = getUsersList();
+        saveUsersList(users.map(function (u) {
+          return u.id === updated.id ? Object.assign({}, u, updated) : u;
+        }));
+
+        localStorage.setItem(
+          SETTINGS_KEY,
+          JSON.stringify({ showAbout: !!(showAboutToggle && showAboutToggle.checked) })
+        );
+
+        refreshCurrentUserUI();
+        if (profileFeedback) profileFeedback.textContent = "✅ تم حفظ التغييرات بنجاح!";
+        setTimeout(closeProfileModal, 400);
+      });
+
+      /* ==========================================================
+         BOOTSTRAP
+      ========================================================== */
+      function enterChat() {
+        currentUser = JSON.parse(localStorage.getItem(CURRENT_USER_KEY) || "null");
+        if (!currentUser) return;
+        showChatView();
+        syncUserDock();
+        updateRoomCounts();
+        renderMessages();
+      }
+
+      initTheme();
+
+      var existingUser = JSON.parse(localStorage.getItem(CURRENT_USER_KEY) || "null");
+      if (existingUser) {
+        enterChat();
+      } else {
+        showAuthView();
+      }
+    })();
+  </script>
+</body>
+</html>
